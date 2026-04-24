@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Simplex DIP Calculator</title>
+
+<!-- Description & social sharing -->
+<meta name="description" content="Simplex DIP switch calculator — toggle 8 switches to read decimal and binary values. Supports Devices and Cards modes." />
+<meta property="og:title" content="Simplex DIP Calculator" />
+<meta property="og:description" content="An 8-switch DIP calculator with Devices and Cards modes." />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary" />
+
+<!-- Mobile app feel -->
+<meta name="theme-color" content="#000000" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="apple-mobile-web-app-title" content="Simplex" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="format-detection" content="telephone=no" />
+
+<!-- Inline SVG favicon (no extra file needed) -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231560e0'/%3E%3Crect x='10' y='14' width='10' height='36' rx='2' fill='%23eee'/%3E%3Crect x='22' y='14' width='10' height='36' rx='2' fill='%23eee'/%3E%3Crect x='34' y='14' width='10' height='36' rx='2' fill='%23eee'/%3E%3Crect x='46' y='14' width='10' height='36' rx='2' fill='%23eee'/%3E%3Crect x='12' y='16' width='6' height='14' rx='1' fill='%23222'/%3E%3Crect x='24' y='34' width='6' height='14' rx='1' fill='%23222'/%3E%3Crect x='36' y='16' width='6' height='14' rx='1' fill='%23222'/%3E%3Crect x='48' y='34' width='6' height='14' rx='1' fill='%23222'/%3E%3C/svg%3E" />
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    background: #000;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    overscroll-behavior: none;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Subtle radial backdrop so desktop doesn't look like a pure void */
+    background:
+      radial-gradient(ellipse at center, #1a1a1a 0%, #000 70%);
+  }
+  .app {
+    /* Devices (default) = BLUE */
+    --accent: #0a84ff;
+    --accent-soft: rgba(10,132,255,0.15);
+    --strip-main: #1560e0;
+    --strip-top: #2a78ff;
+    --strip-bottom: #0d4cc4;
+    --display-mid: #051a3a;
+    --display-bottom: #0a3370;
+
+    /* Fixed design canvas — JS scales this whole element to fit viewport.
+       Aspect ratio ~9:19.4 (iPhone-ish). Internal proportions never distort. */
+    --design-w: 400px;
+    --design-h: 860px;
+
+    display: flex;
+    flex-direction: column;
+    width: var(--design-w);
+    height: var(--design-h);
+    flex: 0 0 auto;
+    transform-origin: center center;
+    transition: background 0.3s;
+    position: relative;
+    border-radius: 28px;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px rgba(255,255,255,0.05),
+      0 30px 80px rgba(0,0,0,0.6),
+      0 10px 30px rgba(0,0,0,0.4);
+  }
+  .app.cards {
+    /* Cards (inverted) = RED */
+    --accent: #ff3b30;
+    --accent-soft: rgba(255,59,48,0.15);
+    --strip-main: #c41414;
+    --strip-top: #d81818;
+    --strip-bottom: #a80f0f;
+    --display-mid: #2a0505;
+    --display-bottom: #5a0808;
+  }
+
+  /* ---------- Top bar ---------- */
+  .topbar {
+    background: #000;
+    padding: 14px 16px 10px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.1;
+  }
+  .brand .mode-name {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+    transition: color 0.3s;
+    line-height: 1;
+  }
+  .brand .simplex {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    color: rgba(255,255,255,0.55);
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+  .mode-toggle {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: background 0.15s, border-color 0.3s, color 0.3s;
+  }
+  .mode-toggle:active { background: var(--accent-soft); }
+  .mode-toggle svg { width: 22px; height: 22px; display: block; transition: transform 0.3s ease; }
+  .mode-toggle.flipped svg { transform: rotate(180deg); }
+
+  /* ---------- Display area ---------- */
+  .display {
+    flex: 2 1 0;
+    background: linear-gradient(180deg, #000 0%, var(--display-mid) 60%, var(--display-bottom) 100%);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 16px 28px;
+    min-height: 120px;
+    transition: background 0.3s;
+  }
+  .number {
+    font-size: 96px;
+    font-weight: 700;
+    letter-spacing: -2px;
+    color: #fff;
+    line-height: 1;
+  }
+  .binary {
+    position: absolute;
+    bottom: 8px;
+    left: 16px;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 13px;
+    color: rgba(255,255,255,0.45);
+    letter-spacing: 2px;
+  }
+  .mode-hint {
+    position: absolute;
+    top: 10px;
+    left: 16px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    color: rgba(255,255,255,0.55);
+    text-transform: uppercase;
+  }
+  .mode-hint .warn {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 6px;
+    background: rgba(255,59,48,0.25);
+    color: #ffb3ae;
+    border-radius: 3px;
+    font-size: 10px;
+  }
+
+  /* ---------- DIP switch strip ---------- */
+  .dip-strip {
+    background: var(--strip-main);
+    background-image:
+      radial-gradient(circle at 20% 30%, rgba(255,255,255,0.08) 0%, transparent 40%),
+      linear-gradient(180deg, var(--strip-top) 0%, var(--strip-bottom) 100%);
+    padding: 18px 12px 14px;
+    position: relative;
+    box-shadow: inset 0 2px 8px rgba(0,0,0,0.3), inset 0 -2px 8px rgba(0,0,0,0.3);
+    transition: background-color 0.3s;
+  }
+  .switches {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+    padding-right: 46px;
+  }
+  .switch {
+    position: relative;
+    aspect-ratio: 1 / 3.2;
+    background: linear-gradient(180deg, #3a3a3a 0%, #5a5a5a 50%, #3a3a3a 100%);
+    border-radius: 2px;
+    cursor: pointer;
+    overflow: hidden;
+    box-shadow: inset 0 0 4px rgba(0,0,0,0.6);
+  }
+  .switch-handle {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    height: 38%;
+    background: linear-gradient(180deg, #fafafa 0%, #d4d4d4 100%);
+    border-radius: 2px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.4);
+    transition: top 0.18s ease, bottom 0.18s ease;
+  }
+  .switch[data-up="false"] .switch-handle { bottom: 4%; top: auto; }
+  .switch[data-up="true"]  .switch-handle { top: 4%; bottom: auto; }
+  .on-indicator {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-55%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #fff;
+  }
+  .on-indicator .label {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  .on-indicator .arrow {
+    width: 16px;
+    height: 44px;
+    position: relative;
+  }
+  .on-indicator .arrow::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    top: 6px;
+    width: 4px;
+    height: 38px;
+    background: #fff;
+    border-radius: 1px;
+  }
+  .on-indicator .arrow::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+    border-bottom: 10px solid #fff;
+  }
+  .labels-row {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+    padding-right: 46px;
+    margin-top: 6px;
+  }
+  .labels-row div {
+    text-align: center;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .value-hint {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+    padding: 4px 12px 0;
+    padding-right: 58px;
+  }
+  .value-hint div {
+    text-align: center;
+    color: rgba(255,255,255,0.55);
+    font-size: 10px;
+    font-family: "SF Mono", Menlo, monospace;
+  }
+
+  /* ---------- Keypad ---------- */
+  .keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    gap: 1px;
+    background: #1a1a1a;
+    flex: 3 1 0;
+    min-height: 240px;
+  }
+  .key {
+    background: #8a8a8a;
+    border: none;
+    color: #fff;
+    font-size: 34px;
+    font-weight: 300;
+    cursor: pointer;
+    transition: background 0.08s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+  }
+  .key:active { background: #b0b0b0; }
+  .key.modifier { background: #6a6a6a; }
+  .key.modifier:active { background: #8a8a8a; }
+  .key.reset { font-size: 22px; }
+  .key .bksp {
+    width: 32px;
+    height: 22px;
+    position: relative;
+  }
+  .key .bksp::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0;
+    width: 0; height: 0;
+    border-top: 11px solid transparent;
+    border-bottom: 11px solid transparent;
+    border-right: 10px solid #fff;
+  }
+  .key .bksp::after {
+    content: "×";
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 22px;
+    background: #fff;
+    color: #6a6a6a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 400;
+    border-radius: 0 2px 2px 0;
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <span class="mode-name" id="modeName">Devices</span>
+        <span class="simplex">Simplex</span>
+      </div>
+      <button class="mode-toggle" id="modeToggle" aria-label="Switch mode">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="17 1 21 5 17 9"></polyline>
+          <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+          <polyline points="7 23 3 19 7 15"></polyline>
+          <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="display">
+      <div class="number" id="number">0</div>
+    </div>
+
+    <div class="dip-strip">
+      <div class="switches" id="switches"></div>
+      <div class="labels-row" id="labels"></div>
+      <div class="value-hint" id="valueHint"></div>
+      <div class="on-indicator">
+        <span class="label">ON</span>
+        <span class="arrow"></span>
+      </div>
+    </div>
+
+    <div class="keypad">
+      <button class="key" data-digit="1">1</button>
+      <button class="key" data-digit="2">2</button>
+      <button class="key" data-digit="3">3</button>
+      <button class="key" data-digit="4">4</button>
+      <button class="key" data-digit="5">5</button>
+      <button class="key" data-digit="6">6</button>
+      <button class="key" data-digit="7">7</button>
+      <button class="key" data-digit="8">8</button>
+      <button class="key" data-digit="9">9</button>
+      <button class="key modifier reset" data-action="reset">Reset</button>
+      <button class="key" data-digit="0">0</button>
+      <button class="key modifier" data-action="back" aria-label="Backspace">
+        <span class="bksp"></span>
+      </button>
+    </div>
+  </div>
+
+<script>
+  const NUM_SWITCHES = 8;
+  const MAX_VALUE = (1 << NUM_SWITCHES) - 1; // 255
+
+  let value = 0;
+  let typingBuffer = '';
+  let mode = 'devices'; // 'devices' or 'cards'
+
+  const numberEl     = document.getElementById('number');
+  const switchesEl   = document.getElementById('switches');
+  const labelsEl     = document.getElementById('labels');
+  const valueHintEl  = document.getElementById('valueHint');
+  const modeNameEl   = document.getElementById('modeName');
+  const modeToggleEl = document.getElementById('modeToggle');
+  const appEl        = document.querySelector('.app');
+
+  // DEVICES mode: switch at position i (0 = leftmost, labeled "1") = bit i.
+  //               Switch UP = bit SET.
+  // CARDS mode (Simplex):  switch at position i = bit (7 - i).
+  //               Switch 8 (rightmost) is LSB. Switch DOWN = bit SET.
+  function bitForPosition(i) {
+    return mode === 'devices' ? (1 << i) : (1 << (NUM_SWITCHES - 1 - i));
+  }
+  function isSwitchVisuallyUp(i) {
+    const bitSet = (value & bitForPosition(i)) !== 0;
+    return mode === 'devices' ? bitSet : !bitSet;
+  }
+
+  // Build static DOM once
+  for (let i = 0; i < NUM_SWITCHES; i++) {
+    const sw = document.createElement('div');
+    sw.className = 'switch';
+    sw.dataset.up = 'false';
+    sw.dataset.index = i;
+    sw.innerHTML = '<div class="switch-handle"></div>';
+    sw.addEventListener('click', () => toggleSwitch(i));
+    switchesEl.appendChild(sw);
+
+    const lbl = document.createElement('div');
+    lbl.textContent = String(i + 1);
+    labelsEl.appendChild(lbl);
+
+    const hint = document.createElement('div');
+    valueHintEl.appendChild(hint);
+  }
+  const hintDivs = valueHintEl.querySelectorAll('div');
+  const switchDivs = switchesEl.querySelectorAll('.switch');
+
+  function render() {
+    numberEl.textContent = String(value);
+    numberEl.style.fontSize = value >= 100 ? '84px' : '96px';
+
+    switchDivs.forEach((sw, i) => {
+      sw.dataset.up = isSwitchVisuallyUp(i) ? 'true' : 'false';
+    });
+    hintDivs.forEach((h, i) => {
+      h.textContent = String(bitForPosition(i));
+    });
+
+    modeNameEl.textContent = mode === 'devices' ? 'Devices' : 'Cards';
+    modeToggleEl.classList.toggle('flipped', mode === 'cards');
+    appEl.classList.toggle('cards', mode === 'cards');
+  }
+
+  function toggleSwitch(i) {
+    value ^= bitForPosition(i);
+    typingBuffer = '';
+    render();
+  }
+
+  function pressDigit(d) {
+    const next = (typingBuffer === '0' ? '' : typingBuffer) + d;
+    const nextVal = parseInt(next, 10);
+    if (nextVal > MAX_VALUE) {
+      const single = parseInt(d, 10);
+      typingBuffer = single <= MAX_VALUE ? d : '';
+    } else {
+      typingBuffer = next;
+    }
+    value = typingBuffer === '' ? 0 : parseInt(typingBuffer, 10);
+    render();
+  }
+
+  function pressReset() {
+    value = 0;
+    typingBuffer = '';
+    render();
+  }
+
+  function pressBack() {
+    if (typingBuffer.length > 0) {
+      typingBuffer = typingBuffer.slice(0, -1);
+      value = typingBuffer === '' ? 0 : parseInt(typingBuffer, 10);
+    } else {
+      value = 0;
+    }
+    render();
+  }
+
+  function toggleMode() {
+    mode = mode === 'devices' ? 'cards' : 'devices';
+    typingBuffer = '';
+    render();
+  }
+
+  document.querySelectorAll('.key').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.digit) pressDigit(btn.dataset.digit);
+      else if (btn.dataset.action === 'reset') pressReset();
+      else if (btn.dataset.action === 'back') pressBack();
+    });
+  });
+
+  modeToggleEl.addEventListener('click', toggleMode);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key >= '0' && e.key <= '9') pressDigit(e.key);
+    else if (e.key === 'Backspace') pressBack();
+    else if (e.key.toLowerCase() === 'm') toggleMode();
+  });
+
+  // Scale the fixed-size app to fit the viewport while preserving aspect ratio.
+  // This is what produces the "letterbox" effect — dead space fills the rest.
+  function fitApp() {
+    const DESIGN_W = 400;
+    const DESIGN_H = 860;
+    const scale = Math.min(
+      window.innerWidth  / DESIGN_W,
+      window.innerHeight / DESIGN_H
+    );
+    appEl.style.transform = `scale(${scale})`;
+  }
+  window.addEventListener('resize', fitApp);
+  window.addEventListener('orientationchange', fitApp);
+  fitApp();
+
+  render();
+</script>
+</body>
+</html>
